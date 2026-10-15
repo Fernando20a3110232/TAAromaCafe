@@ -1,0 +1,198 @@
+# PROYECTO ACADÉMICO: AROMA CAFÉ
+## SISTEMA DE PEDIDOS EN MESA (CONTACTLESS DINING)
+### PRIMER AVANCE: MENÚ Y CARRITO CON DATOS LOCALES Y JETPACK COMPOSE
+
+---
+
+## 1. INFORMACIÓN GENERAL
+
+- **Institución:** Universidad Nacional Tecnológica de Lima Sur (UNTELS)
+- **Escuela:** Escuela Profesional de Ingeniería de Sistemas
+- **Curso:** Taller de Programación para Móviles (Ciclo VII)
+- **Docente:** Mg. Teodoro Díaz Leyva
+- **Estudiante:** Fernando Medina
+- **Proyecto:** Aroma Café — Table Ordering System
+- **Entregable:** Avance Inicial: Menú y Carrito funcionando con datos locales
+- **Tecnología:** Android Nativo, Kotlin, Jetpack Compose, Material Design 3
+
+---
+
+## 2. OBJETIVO DEL AVANCE
+
+Desarrollar la estructura base y la lógica de negocio esencial para la aplicación móvil de **Aroma Café**, permitiendo que el cliente pueda:
+1. Explorar el catálogo de productos por categorías y realizar búsquedas por nombre.
+2. Añadir productos al carrito de compras sin duplicar filas (incrementando cantidades).
+3. Modificar cantidades (+ / -) y eliminar productos del carrito en tiempo real.
+4. Ingresar el nombre del cliente y seleccionar la mesa del establecimiento.
+5. Seleccionar el método de pago presencial (Efectivo en caja / Tarjeta en caja).
+6. Calcular subtotales y el total a pagar con dos decimales en formato de Soles (`S/ %.2f`).
+7. Visualizar el resumen del pedido generado con estado `Pendiente`.
+
+Todo esto utilizando **datos locales en memoria** y la arquitectura de componentes y estados enseñada en el curso.
+
+---
+
+## 3. ORGANIZACIÓN DEL PROYECTO EN ANDROID STUDIO
+
+El proyecto sigue la organización de paquetes del entorno de trabajo `AppNegocio` (`com.negocio.appnegocio`), tal como se trabajó en las sesiones de clase:
+
+```text
+app/
+ └── src/
+      └── main/
+           ├── AndroidManifest.xml
+           └── java/
+                └── com/negocio/appnegocio/
+                     ├── MainActivity.kt               <-- Scaffold principal y navegación
+                     ├── model/
+                     │    ├── Producto.kt             <-- data class del catálogo
+                     │    └── CartItem.kt             <-- data class del carrito con subtotal
+                     ├── data/
+                     │    └── DatosAromaCafe.kt       <-- listOf() con datos iniciales locales
+                     └── ui/
+                          ├── components/
+                          │    ├── ProductoItem.kt    <-- Card individual del producto del menú
+                          │    └── ItemCarrito.kt     <-- Card del carrito con botones + / - / X
+                          └── screens/
+                               ├── PantallaMenu.kt    <-- Catálogo con LazyColumn y buscador
+                               ├── PantallaCarrito.kt <-- Carrito, cantidades y formulario
+                               └── PantallaResumen.kt <-- Ticket visual y estado del pedido
+```
+
+---
+
+## 4. EXPLICACIÓN DETALLADA DE COMPONENTES Y LÓGICA
+
+### 4.1. Modelos de Datos (`model/`)
+
+#### `Producto.kt`
+Define la entidad mediante una `data class`:
+```kotlin
+data class Producto(
+    val id: Int,
+    val nombre: String,
+    val descripcion: String,
+    val precio: Double,
+    val categoria: String,
+    val imagenUrl: String = "",
+    val isAvailable: Boolean = true
+)
+```
+- **Justificación:** Una `data class` genera automáticamente métodos como `equals()`, `hashCode()`, `toString()` y `copy()`, lo que facilita la comparación inmutable requerida por Jetpack Compose para detectar recomposiciones.
+
+#### `CartItem.kt`
+Representa una línea en el carrito:
+```kotlin
+data class CartItem(
+    val producto: Producto,
+    val cantidad: Int
+) {
+    val subtotal: Double get() = producto.precio * cantidad
+}
+```
+- **Lógica:** Posee una propiedad calculada `subtotal` que multiplica `producto.precio * cantidad` automáticamente cada vez que se consulta.
+
+---
+
+### 4.2. Datos Locales en Memoria (`data/DatosAromaCafe.kt`)
+Contiene `val productosIniciales = listOf(...)`, `val categoriasIniciales = listOf(...)` y `val mesasDisponibles = listOf(...)`.
+- **Justificación de clase:** En esta etapa académica previa a la conexión con Firebase Firestore, la restricción pedagógica indica trabajar con listas en memoria (`listOf`) para concentrarse en la reactividad de la interfaz y la gestión de estados.
+
+---
+
+### 4.3. Componentes Reutilizables y Funciones Lambda (`ui/components/`)
+
+#### `ProductoItem.kt`
+- Diseñado con `Card(shape = RoundedCornerShape(14.dp))` y `Row`/`Column`.
+- Muestra el precio formateado con `"S/ ${"%.2f".format(producto.precio)}"`.
+- Incluye el botón `+ Agregar`.
+- **Uso de lambdas:** Recibe `onAgregar: (Producto) -> Unit`. El componente visual no sabe cómo se almacena el producto en el carrito; únicamente dispara el evento al ser presionado, asegurando bajo acoplamiento y alta reusabilidad.
+
+#### `ItemCarrito.kt`
+- Muestra el nombre del producto, precio unitario, botones redondos `-` y `+`, la cantidad central y el botón `✕` para eliminar.
+- Recibe lambdas independientes:
+  - `onAumentar: () -> Unit`
+  - `onDisminuir: () -> Unit`
+  - `onEliminar: () -> Unit`
+
+---
+
+### 4.4. Pantallas Principales (`ui/screens/`)
+
+#### `PantallaMenu.kt`
+- **Gestión de Estados:** Utiliza `var busqueda by remember { mutableStateOf("") }` y `var categoriaSeleccionada by remember { mutableStateOf("Todos") }`.
+- **Búsqueda y Filtro Reactivo:**
+  ```kotlin
+  val productosFiltrados = productos.filter { producto ->
+      val coincideNombre = producto.nombre.contains(busqueda, ignoreCase = true)
+      val coincideCategoria = (categoriaSeleccionada == "Todos") || (producto.categoria == categoriaSeleccionada)
+      coincideNombre && coincideCategoria
+  }
+  ```
+- **LazyColumn e items:** Muestra los elementos con desplazamiento vertical optimizado utilizando `items(productosFiltrados, key = { it.id })`. El parámetro `key` asegura que Compose reconozca de manera unívoca cada elemento, evitando recomposiciones innecesarias.
+
+#### `PantallaCarrito.kt`
+- Calcula el total acumulado en tiempo real con `val total = carrito.sumOf { it.subtotal }`.
+- Contiene el formulario para:
+  1. Ingresar el nombre del cliente con `OutlinedTextField`.
+  2. Seleccionar la mesa física en sala (`Mesa 1`, `Mesa 2`, etc.).
+  3. Seleccionar el medio de pago: `Efectivo en caja` o `Tarjeta en caja`.
+- Valida que el nombre no esté en blanco (`nombreCliente.isNotBlank()`).
+- Al presionar **CONFIRMAR PEDIDO**, dispara `onConfirmarPedido()`.
+
+#### `PantallaResumen.kt`
+- Muestra el comprobante con borde estilizado `.border(width = 1.dp, color = Color.Gray, shape = RoundedCornerShape(12.dp))` tal como se desarrolló en los Laboratorios 1 y 2.
+- Desglosa cada ítem, subtotal, cliente, mesa y total general a pagar.
+- Señala el estado del pedido: `Pendiente (Enviado a barra)`.
+
+---
+
+### 4.5. Actividad Raíz y Navegación (`MainActivity.kt`)
+
+#### Estructura con `Scaffold`:
+- **`topBar`:** Barra superior `TopAppBar` con el título estilizado **Aroma Café**.
+- **`bottomBar`:** Barra inferior `NavigationBar` con 3 ítems:
+  1. `Menú` (Ícono Home).
+  2. `Carrito` (Ícono ShoppingCart con indicador `BadgedBox` que muestra la cantidad de ítems).
+  3. `Resumen` (Ícono List con el ticket del pedido).
+- **`content`:** Recibe `paddingValues` y mediante un bloque `when(opcionSeleccionada)` dibuja la pantalla correspondiente:
+  ```kotlin
+  when (opcionSeleccionada) {
+      0 -> PantallaMenu(...)
+      1 -> PantallaCarrito(...)
+      2 -> PantallaResumen(...)
+  }
+  ```
+
+#### Lógica del Carrito (HU-11):
+- Al agregar un producto ya existente, se actualiza la cantidad en vez de duplicar la línea:
+  ```kotlin
+  val indice = carrito.indexOfFirst { it.producto.id == producto.id }
+  if (indice >= 0) {
+      carrito = carrito.toMutableList().also {
+          it[indice] = it[indice].copy(cantidad = it[indice].cantidad + 1)
+      }
+  } else {
+      carrito = carrito + CartItem(producto, 1)
+  }
+  ```
+
+---
+
+## 5. CÓMO EJECUTAR EL PROYECTO EN ANDROID STUDIO
+
+1. Abrir **Android Studio** (Koala / Ladybug o superior).
+2. Seleccionar **Open** y elegir el proyecto o la carpeta `android`.
+3. Esperar que Gradle sincronice las dependencias del catálogo de Compose (Compose BOM, Material 3, Activity Compose).
+4. Abrir un emulador (por ejemplo Pixel 8 con API 34 o 35).
+5. Presionar **Run 'app'** (`Shift + F10`).
+6. La aplicación iniciará mostrando el menú interactivo de Aroma Café.
+
+---
+
+## 6. PRÓXIMAS ETAPAS (FUTUROS AVANCES)
+
+- **Avance 2:** Integración con Firebase Authentication y Firestore (colecciones `orders`, `products`, `tables`).
+- **Avance 3:** Pantalla de Barista para aceptar pedidos, cambiar a `En Preparación`, `Listo`, `Entregado` o `Rechazado`.
+- **Avance 4:** Regla de cancelación dentro de los primeros 3 minutos con contador regresivo.
+- **Avance 5:** Lectura de códigos QR en mesa mediante CameraX y ML Kit.
