@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "906600061446",
+    "project_id": "aromacafe-3ff58",
+    "storage_bucket": "aromacafe-3ff58.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:906600061446:android:af7b21fc51e8a05bc90187",
+        "android_client_info": {
+          "package_name": "com.example.taaromacafe"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4dx6l45jy9LfiPWAGnFgyUz7HhRec98o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
